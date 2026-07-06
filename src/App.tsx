@@ -44,7 +44,9 @@ import {
   FileText,
   Mail,
   GitBranch,
-  Mic
+  Mic,
+  Eye,
+  EyeOff
 } from "lucide-react";
 
 import { 
@@ -369,6 +371,9 @@ export default function App() {
   const [authError, setAuthError] = useState("");
   const [authSuccessMsg, setAuthSuccessMsg] = useState("");
   const [authPending, setAuthPending] = useState(false);
+  const [showRegisterPassword, setShowRegisterPassword] = useState(false);
+  const [showRegisterConfirmPassword, setShowRegisterConfirmPassword] = useState(false);
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
 
 
   const [isOnboarded, setIsOnboarded] = useState<boolean>(() => {
@@ -403,7 +408,7 @@ export default function App() {
   });
 
   // Onboarding wizard interactive states
-  const [onboardingStep, setOnboardingStep] = useState<number>(1);
+  const [onboardingStep, setOnboardingStep] = useState<number>(2);
   const [onboardName, setOnboardName] = useState("");
   const [onboardAge, setOnboardAge] = useState("");
   const [onboardType, setOnboardType] = useState<"individual" | "empresa">("individual");
@@ -1142,13 +1147,27 @@ export default function App() {
                 }
               }
             } else {
-              // Document does not exist. Save whatever local state we have
+              // Document does not exist. Build a default profile (especially for Google logins to enter instantly)
+              const defaultName = user.displayName || user.email?.split("@")[0] || "Operador";
+              const googleProfile = {
+                name: defaultName,
+                age: "N/A",
+                profileType: "individual" as const,
+                howToCall: defaultName.split(" ")[0],
+                goal: "Auditoria e Testes de Cibersegurança"
+              };
+              
+              setUserProfile(googleProfile);
+              setIsOnboarded(true);
+              localStorage.setItem("hackerfy_profile", JSON.stringify(googleProfile));
+              localStorage.setItem("hackerfy_onboarded", "true");
+
               await setDoc(userDocRef, {
                 email: user.email,
-                userProfile,
-                isOnboarded,
-                conversations,
-                activeChatId,
+                userProfile: googleProfile,
+                isOnboarded: true,
+                conversations: [],
+                activeChatId: "default",
                 createdAt: new Date().toISOString()
               });
             }
@@ -1848,6 +1867,10 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
         errorMsg = "Login cancelado: a janela de autenticação do Google foi fechada.";
       } else if (err.code === "auth/operation-not-allowed" || errStr.includes("operation-not-allowed")) {
         errorMsg = "O login com o Google está desativado no Firebase Console deste projeto. Ative o Google em Build > Authentication > Sign-in method.";
+      } else if (err.code === "auth/unauthorized-domain" || errStr.includes("unauthorized-domain")) {
+        errorMsg = "Domínio não autorizado: O domínio 'hackerfy.vercel.app' precisa ser adicionado aos 'Domínios Autorizados' nas configurações de autenticação no Firebase Console do seu projeto.";
+      } else if (err.code === "auth/internal-error" || errStr.includes("internal-error")) {
+        errorMsg = "Erro interno do Firebase (auth/internal-error). Isso geralmente indica que o método de login 'Google' ou 'E-mail/Senha' não está ativo no Firebase Console do seu projeto, ou que o domínio 'hackerfy.vercel.app' não está adicionado nos 'Domínios Autorizados' do Firebase.";
       }
       setAuthError(errorMsg);
     } finally {
@@ -1902,6 +1925,8 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
         errorMsg = "Muitas tentativas malsucedidas de login. Tente novamente mais tarde.";
       } else if (err.code === "auth/operation-not-allowed" || errStr.includes("operation-not-allowed")) {
         errorMsg = "O provedor de autenticação de 'E-mail/Senha' está desativado no Firebase Console. Por favor, acesse o painel do Firebase deste projeto (Build > Authentication > Sign-in method) e ative a opção 'E-mail/Senha' para prosseguir.";
+      } else if (err.code === "auth/internal-error" || errStr.includes("internal-error")) {
+        errorMsg = "Erro interno do Firebase (auth/internal-error). Isso geralmente indica que o método 'E-mail/Senha' ou 'Google' não está ativo no Firebase Console do seu projeto, ou que os cookies de terceiros estão sendo bloqueados pelo navegador no iframe. Solução: Ative os provedores correspondentes no Firebase Console, ou abra o aplicativo em uma Nova Guia clicando no ícone do canto superior direito do preview!";
       }
       setAuthError(errorMsg);
     } finally {
@@ -1975,6 +2000,8 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
         errorMsg = "Senha muito fraca. Insira pelo menos 6 caracteres.";
       } else if (err.code === "auth/operation-not-allowed" || errStr.includes("operation-not-allowed")) {
         errorMsg = "O método 'E-mail/Senha' está desativado no Firebase Console deste projeto. Acesse o Console do Firebase (Build > Authentication > Sign-in method) e ative a opção 'E-mail/Senha' para permitir novos cadastros.";
+      } else if (err.code === "auth/internal-error" || errStr.includes("internal-error")) {
+        errorMsg = "Erro interno do Firebase (auth/internal-error). Isso geralmente indica que o método 'E-mail/Senha' ou 'Google' não está ativo no Firebase Console do seu projeto, ou que os cookies de terceiros estão sendo bloqueados pelo navegador no iframe. Solução: Ative os provedores correspondentes no Firebase Console, ou abra o aplicativo em uma Nova Guia clicando no ícone do canto superior direito do preview!";
       }
       setAuthError(errorMsg);
     } finally {
@@ -2044,79 +2071,92 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
 
   if (!currentUser) {
     return (
-      <div id="auth-container" className="min-h-screen bg-black text-[#ededee] font-sans flex flex-col justify-center items-center p-4 sm:p-6 relative overflow-hidden">
+      <div id="auth-container" className="min-h-screen bg-black text-[#ededee] font-sans flex flex-col justify-center items-center p-4 sm:p-5 relative overflow-hidden selection:bg-emerald-600 selection:text-white">
         {/* WebGL Cosmic Shader Background */}
         <ShaderCanvas />
 
-        <div className="w-full max-w-md relative bg-stone-950/80 backdrop-blur-2xl border border-white/10 rounded-2xl p-6 sm:p-8 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.95)] flex flex-col z-10 transition-all duration-300">
+        <div className="w-full max-w-[365px] relative bg-stone-950/85 backdrop-blur-2xl border border-white/10 rounded-xl p-5 sm:p-5.5 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.95)] flex flex-col z-10 transition-all duration-300">
           {/* Ambient thin neon green/blue strip at the top */}
-          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-emerald-500 via-cyan-500 to-blue-500 rounded-t-2xl" />
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-emerald-500 via-cyan-500 to-blue-500 rounded-t-xl" />
 
           {/* Icon and Title */}
-          <div className="text-center mb-6">
-            <div className="mx-auto h-12 w-12 rounded-xl bg-gradient-to-br from-emerald-500/10 to-cyan-500/10 border border-emerald-500/30 flex items-center justify-center mb-3 shadow-[0_0_15px_rgba(16,185,129,0.15)]">
-              <Shield className="h-6 w-6 text-emerald-400 animate-pulse" />
+          <div className="text-center mb-4">
+            <div className="mx-auto h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500/10 to-cyan-500/10 border border-emerald-500/30 flex items-center justify-center mb-2 shadow-[0_0_12px_rgba(16,185,129,0.15)]">
+              <Shield className="h-5 w-5 text-emerald-400 animate-pulse" />
             </div>
-            <h1 className="text-xl font-bold font-sans tracking-tight text-white uppercase">
+            <h1 className="text-lg font-bold font-sans tracking-tight text-white uppercase">
               {authMode === "register" ? "Criar Conta de Auditor" : authMode === "login" ? "Portal de Segurança" : "Recuperar Credenciais"}
             </h1>
-            <p className="text-[10px] text-stone-400 font-mono mt-1.5 tracking-wider uppercase">
+            <p className="text-[9px] text-stone-400 font-mono mt-1 tracking-wider uppercase">
               {authMode === "register" ? "REGISTRO NO TERMINAL DE AUDITORIA" : authMode === "login" ? "AUTENTICAR NO AMBIENTE DE DESENVOLVIMENTO" : "REDEFINIÇÃO DE CHAVE CRIPTOGRÁFICA"}
             </p>
           </div>
 
           {authError && (
-            <div className="space-y-3 mb-4">
-              <div id="auth-error-banner" className="p-3 bg-rose-950/40 border border-rose-500/30 text-rose-400 text-xs rounded-lg flex items-start gap-2 font-mono">
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div className="space-y-2.5 mb-3">
+              <div id="auth-error-banner" className="p-2.5 bg-rose-950/40 border border-rose-500/30 text-rose-400 text-[11px] rounded-lg flex items-start gap-1.5 font-mono">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                 <span>{authError}</span>
               </div>
               
-              {authError.includes("Firebase Console") && (
-                <div className="p-4 bg-[#0d0d0e]/95 border border-amber-500/25 text-stone-200 text-xs rounded-lg space-y-2.5 font-sans">
-                  <div className="flex items-center gap-2 text-amber-400 font-mono font-semibold uppercase tracking-wider text-[11px]">
-                    <span className="flex h-2 w-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
-                    COMO RESOLVER EM 1 MINUTO:
+              {(authError.includes("Firebase Console") || authError.toLowerCase().includes("internal-error") || authError.toLowerCase().includes("erro interno") || authError.toLowerCase().includes("domínio não autorizado") || authError.toLowerCase().includes("unauthorized-domain")) && (
+                <div className="p-3 bg-[#0d0d0e]/95 border border-amber-500/25 text-stone-200 text-[11px] rounded-lg space-y-2 font-sans">
+                  <div className="flex items-center gap-1.5 text-amber-400 font-mono font-semibold uppercase tracking-wider text-[10px]">
+                    <span className="flex h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
+                    COMO CONFIGURAR O SEU DOMÍNIO NO FIREBASE:
                   </div>
-                  <ol className="list-decimal list-inside space-y-1.5 text-stone-300 text-[11px] leading-relaxed">
+                  <ol className="list-decimal list-inside space-y-1 text-stone-300 text-[10px] leading-relaxed">
                     <li className="pl-1">
-                      Abra o link do console do seu projeto:
-                      <div className="my-1.5">
+                      Abra o console do Firebase do seu projeto:
+                      <div className="my-1">
                         <a 
                           href="https://console.firebase.google.com/project/gen-lang-client-0577970889/authentication/providers" 
                           target="_blank" 
                           rel="noopener noreferrer" 
-                          className="text-emerald-400 hover:text-emerald-300 font-mono text-[10px] break-all inline-flex items-center gap-1.5 bg-emerald-950/40 hover:bg-emerald-950/60 px-2 py-1 rounded border border-emerald-500/30 transition-all font-semibold"
+                          className="text-emerald-400 hover:text-emerald-300 font-mono text-[9px] break-all inline-flex items-center gap-1 bg-emerald-950/40 hover:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-500/30 transition-all font-semibold"
                         >
                           Ir para Firebase Authentication ↗
                         </a>
                       </div>
                     </li>
-                    <li className="pl-1">Clique na aba superior <strong className="text-white font-medium">"Sign-in method"</strong>.</li>
-                    <li className="pl-1">Clique no botão <strong className="text-white font-medium">"Add new provider"</strong> (Adicionar novo provedor).</li>
-                    <li className="pl-1">Escolha <strong className="text-white font-medium">"Email/Password"</strong> (E-mail/Senha).</li>
-                    <li className="pl-1">Ative o switch <strong className="text-white font-medium">"Enable"</strong> (E-mail/senha) e clique em <strong className="text-white font-medium">"Save"</strong> (Salvar).</li>
+                    <li className="pl-1">Na aba superior <strong className="text-white font-medium">"Sign-in method"</strong>, ative <strong className="text-white font-medium">"Google"</strong> e <strong className="text-white font-medium">"Email/Password"</strong>.</li>
+                    <li className="pl-1">Clique na aba superior <strong className="text-white font-medium">"Settings"</strong> (Configurações) ao lado de Sign-in method.</li>
+                    <li className="pl-1">Acesse a seção <strong className="text-white font-medium">"Authorized domains"</strong> (Domínios autorizados) no menu lateral esquerdo.</li>
+                    <li className="pl-1">
+                      Clique em <strong className="text-white font-medium">"Add domain"</strong> (Adicionar domínio) e adicione o domínio onde você está acessando a aplicação agora:
+                      <div className="mt-1 flex flex-col gap-1 pl-2">
+                        <span className="text-stone-400">Domínio Atual:</span>
+                        <code className="text-emerald-400 bg-stone-900 px-1.5 py-1 rounded font-mono text-[10px] w-fit select-all border border-emerald-500/15">
+                          {typeof window !== "undefined" ? window.location.hostname : "hackerfy.vercel.app"}
+                        </code>
+                        <span className="text-stone-400 text-[9px] mt-0.5">E se estiver em produção, adicione também:</span>
+                        <code className="text-cyan-400 bg-stone-900 px-1.5 py-1 rounded font-mono text-[10px] w-fit select-all border border-cyan-500/15">
+                          hackerfy.vercel.app
+                        </code>
+                      </div>
+                    </li>
+                    <li className="pl-1">Clique em salvar. Recarregue a página e pronto!</li>
                   </ol>
-                  <p className="text-[10px] text-stone-400 font-mono pt-1 border-t border-white/5">Após ativar, recarregue esta página para criar sua conta ou fazer login!</p>
+                  <p className="text-[9px] text-stone-400 font-mono pt-1 border-t border-white/5">Feito isso, a autenticação funcionará perfeitamente tanto em produção quanto em desenvolvimento!</p>
                 </div>
               )}
             </div>
           )}
 
           {authSuccessMsg && (
-            <div id="auth-success-banner" className="mb-4 p-3 bg-emerald-950/40 border border-emerald-500/30 text-emerald-400 text-xs rounded-lg flex items-center gap-2 font-mono">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <div id="auth-success-banner" className="mb-3 p-2.5 bg-emerald-950/40 border border-emerald-500/30 text-emerald-400 text-[11px] rounded-lg flex items-center gap-1.5 font-mono">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
               <span>{authSuccessMsg}</span>
             </div>
           )}
 
           {authMode === "register" && (
-            <form id="register-form" onSubmit={handleRegister} className="space-y-4">
+            <form id="register-form" onSubmit={handleRegister} className="space-y-3">
               <div>
-                <label className="block text-xs font-mono font-semibold text-stone-400 uppercase mb-1.5">Nome Completo</label>
+                <label className="block text-[10px] font-mono font-semibold text-stone-400 uppercase mb-1">Nome Completo</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-500">
-                    <User className="h-4 w-4" />
+                  <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-stone-500">
+                    <User className="h-3.5 w-3.5" />
                   </div>
                   <input
                     id="register-name-input"
@@ -2124,7 +2164,7 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                     value={registerName}
                     onChange={(e) => setRegisterName(e.target.value)}
                     placeholder="Seu Nome Completo"
-                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-2.5 pl-10 pr-3 outline-none text-sm transition-all font-sans placeholder:text-stone-600"
+                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-1.5 pl-9 pr-3 outline-none text-xs transition-all font-sans placeholder:text-stone-600"
                     disabled={authPending}
                     required
                   />
@@ -2132,10 +2172,10 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
               </div>
 
               <div>
-                <label className="block text-xs font-mono font-semibold text-stone-400 uppercase mb-1.5">Endereço de E-mail</label>
+                <label className="block text-[10px] font-mono font-semibold text-stone-400 uppercase mb-1">Endereço de E-mail</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-500">
-                    <Mail className="h-4 w-4" />
+                  <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-stone-500">
+                    <Mail className="h-3.5 w-3.5" />
                   </div>
                   <input
                     id="register-email-input"
@@ -2143,7 +2183,7 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
                     placeholder="exemplo@dominio.com"
-                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-2.5 pl-10 pr-3 outline-none text-sm transition-all font-sans placeholder:text-stone-600"
+                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-1.5 pl-9 pr-3 outline-none text-xs transition-all font-sans placeholder:text-stone-600"
                     disabled={authPending}
                     required
                   />
@@ -2151,40 +2191,56 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
               </div>
 
               <div>
-                <label className="block text-xs font-mono font-semibold text-stone-400 uppercase mb-1.5">Senha</label>
+                <label className="block text-[10px] font-mono font-semibold text-stone-400 uppercase mb-1">Senha</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-500">
-                    <Lock className="h-4 w-4" />
+                  <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-stone-500">
+                    <Lock className="h-3.5 w-3.5" />
                   </div>
                   <input
                     id="register-password-input"
-                    type="password"
+                    type={showRegisterPassword ? "text" : "password"}
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
                     placeholder="Mínimo 6 caracteres"
-                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-2.5 pl-10 pr-3 outline-none text-sm transition-all font-sans placeholder:text-stone-600"
+                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-1.5 pl-9 pr-9 outline-none text-xs transition-all font-sans placeholder:text-stone-600"
                     disabled={authPending}
                     required
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowRegisterPassword(!showRegisterPassword)}
+                    className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-stone-500 hover:text-stone-300 transition-colors focus:outline-none"
+                    title={showRegisterPassword ? "Ocultar senha" : "Ver senha"}
+                  >
+                    {showRegisterPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-mono font-semibold text-stone-400 uppercase mb-1.5">Confirmar Senha</label>
+                <label className="block text-[10px] font-mono font-semibold text-stone-400 uppercase mb-1">Confirmar Senha</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-500">
-                    <Lock className="h-4 w-4" />
+                  <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-stone-500">
+                    <Lock className="h-3.5 w-3.5" />
                   </div>
                   <input
                     id="register-confirm-password-input"
-                    type="password"
+                    type={showRegisterConfirmPassword ? "text" : "password"}
                     value={authConfirmPassword}
                     onChange={(e) => setAuthConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-2.5 pl-10 pr-3 outline-none text-sm transition-all font-sans placeholder:text-stone-600"
+                    placeholder="Confirmar sua senha"
+                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-1.5 pl-9 pr-9 outline-none text-xs transition-all font-sans placeholder:text-stone-600"
                     disabled={authPending}
                     required
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowRegisterConfirmPassword(!showRegisterConfirmPassword)}
+                    className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-stone-500 hover:text-stone-300 transition-colors focus:outline-none"
+                    title={showRegisterConfirmPassword ? "Ocultar senha" : "Ver senha"}
+                  >
+                    {showRegisterConfirmPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
                 </div>
               </div>
 
@@ -2192,24 +2248,24 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                 id="register-submit-btn"
                 type="submit"
                 disabled={authPending}
-                className="w-full bg-gradient-to-r from-emerald-500 to-cyan-600 hover:from-emerald-400 hover:to-cyan-500 text-white font-mono font-bold py-2.5 rounded-lg transition-all shadow-[0_0_15px_rgba(16,185,129,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.4)] text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-gradient-to-r from-emerald-500 to-cyan-600 hover:from-emerald-400 hover:to-cyan-500 text-white font-mono font-bold py-2 rounded-lg transition-all shadow-[0_0_12px_rgba(16,185,129,0.15)] hover:shadow-[0_0_20px_rgba(16,185,129,0.35)] text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {authPending ? (
-                  <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <div className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <>
-                    <PlusCircle className="h-4 w-4" />
+                    <PlusCircle className="h-3.5 w-3.5" />
                     CADASTRAR CONTA
                   </>
                 )}
               </button>
 
-              <div className="relative my-4">
+              <div className="relative my-3">
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t border-white/5"></div>
                 </div>
-                <div className="relative flex justify-center text-[10px] uppercase font-mono tracking-wider">
-                  <span className="bg-[#0c0d0e]/95 px-3 text-stone-500">Ou continue com</span>
+                <div className="relative flex justify-center text-[9px] uppercase font-mono tracking-wider">
+                  <span className="bg-[#0b0c0e]/95 px-2 text-stone-500">Ou continue com</span>
                 </div>
               </div>
 
@@ -2218,9 +2274,9 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                 type="button"
                 disabled={authPending}
                 onClick={handleGoogleSignIn}
-                className="w-full flex items-center justify-center gap-2 bg-stone-900 hover:bg-stone-800 text-white border border-white/10 hover:border-white/20 font-sans font-medium py-2.5 rounded-lg transition-all shadow-[0_2px_4px_rgba(0,0,0,0.1)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)] text-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 bg-stone-900 hover:bg-stone-850 text-white border border-white/10 hover:border-white/20 font-sans font-medium py-2 rounded-lg transition-all shadow-[0_1px_3px_rgba(0,0,0,0.1)] hover:shadow-[0_4px_10px_rgba(0,0,0,0.15)] text-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
+                <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24">
                   <path
                     fill="#4285F4"
                     d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -2241,8 +2297,8 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                 <span>Entrar com o Google</span>
               </button>
 
-              <div className="text-center pt-4 border-t border-white/5 mt-6">
-                <p className="text-xs text-stone-400">
+              <div className="text-center pt-3 border-t border-white/5 mt-4">
+                <p className="text-[11px] text-stone-400">
                   Já possui uma conta?{" "}
                   <button
                     id="goto-login-btn-from-register"
@@ -2252,7 +2308,7 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                       setAuthError("");
                       setAuthSuccessMsg("");
                     }}
-                    className="text-emerald-400 hover:text-emerald-300 font-bold focus:outline-none ml-1 transition-colors"
+                    className="text-emerald-400 hover:text-emerald-300 font-bold focus:outline-none ml-0.5 transition-colors"
                   >
                     Fazer Login
                   </button>
@@ -2262,12 +2318,12 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
           )}
 
           {authMode === "login" && (
-            <form id="login-form" onSubmit={handleLogin} className="space-y-4">
+            <form id="login-form" onSubmit={handleLogin} className="space-y-3">
               <div>
-                <label className="block text-xs font-mono font-semibold text-stone-400 uppercase mb-1.5">Endereço de E-mail</label>
+                <label className="block text-[10px] font-mono font-semibold text-stone-400 uppercase mb-1">Endereço de E-mail</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-500">
-                    <Mail className="h-4 w-4" />
+                  <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-stone-500">
+                    <Mail className="h-3.5 w-3.5" />
                   </div>
                   <input
                     id="login-email-input"
@@ -2275,7 +2331,7 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
                     placeholder="exemplo@dominio.com"
-                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-2.5 pl-10 pr-3 outline-none text-sm transition-all font-sans placeholder:text-stone-600"
+                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-1.5 pl-9 pr-3 outline-none text-xs transition-all font-sans placeholder:text-stone-600"
                     disabled={authPending}
                     required
                   />
@@ -2283,8 +2339,8 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
               </div>
 
               <div>
-                <div className="flex justify-between items-center mb-1.5">
-                  <label className="block text-xs font-mono font-semibold text-stone-400 uppercase">Senha</label>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="block text-[10px] font-mono font-semibold text-stone-400 uppercase">Senha</label>
                   <button
                     id="goto-forgot-btn"
                     type="button"
@@ -2293,25 +2349,33 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                       setAuthError("");
                       setAuthSuccessMsg("");
                     }}
-                    className="text-[11px] text-emerald-400 hover:text-emerald-300 font-mono focus:outline-none transition-colors"
+                    className="text-[10px] text-emerald-400 hover:text-emerald-300 font-mono focus:outline-none transition-colors"
                   >
-                    Esqueceu a senha?
+                    Esqueceu?
                   </button>
                 </div>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-500">
-                    <Lock className="h-4 w-4" />
+                  <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-stone-500">
+                    <Lock className="h-3.5 w-3.5" />
                   </div>
                   <input
                     id="login-password-input"
-                    type="password"
+                    type={showLoginPassword ? "text" : "password"}
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-2.5 pl-10 pr-3 outline-none text-sm transition-all font-sans placeholder:text-stone-600"
+                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-1.5 pl-9 pr-9 outline-none text-xs transition-all font-sans placeholder:text-stone-600"
                     disabled={authPending}
                     required
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPassword(!showLoginPassword)}
+                    className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-stone-500 hover:text-stone-300 transition-colors focus:outline-none"
+                    title={showLoginPassword ? "Ocultar senha" : "Ver senha"}
+                  >
+                    {showLoginPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
                 </div>
               </div>
 
@@ -2319,24 +2383,24 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                 id="login-submit-btn"
                 type="submit"
                 disabled={authPending}
-                className="w-full bg-gradient-to-r from-emerald-500 to-cyan-600 hover:from-emerald-400 hover:to-cyan-500 text-white font-mono font-bold py-2.5 rounded-lg transition-all shadow-[0_0_15px_rgba(16,185,129,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.4)] text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-gradient-to-r from-emerald-500 to-cyan-600 hover:from-emerald-400 hover:to-cyan-500 text-white font-mono font-bold py-2 rounded-lg transition-all shadow-[0_0_12px_rgba(16,185,129,0.15)] hover:shadow-[0_0_20px_rgba(16,185,129,0.35)] text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {authPending ? (
-                  <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <div className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <>
-                    <Lock className="h-4 w-4" />
+                    <Lock className="h-3.5 w-3.5" />
                     ACESSAR PLATAFORMA
                   </>
                 )}
               </button>
 
-              <div className="relative my-4">
+              <div className="relative my-3">
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t border-white/5"></div>
                 </div>
-                <div className="relative flex justify-center text-[10px] uppercase font-mono tracking-wider">
-                  <span className="bg-[#0c0d0e]/95 px-3 text-stone-500">Ou continue com</span>
+                <div className="relative flex justify-center text-[9px] uppercase font-mono tracking-wider">
+                  <span className="bg-[#0b0c0e]/95 px-2 text-stone-500">Ou continue com</span>
                 </div>
               </div>
 
@@ -2345,9 +2409,9 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                 type="button"
                 disabled={authPending}
                 onClick={handleGoogleSignIn}
-                className="w-full flex items-center justify-center gap-2 bg-stone-900 hover:bg-stone-800 text-white border border-white/10 hover:border-white/20 font-sans font-medium py-2.5 rounded-lg transition-all shadow-[0_2px_4px_rgba(0,0,0,0.1)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)] text-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 bg-stone-900 hover:bg-stone-850 text-white border border-white/10 hover:border-white/20 font-sans font-medium py-2 rounded-lg transition-all shadow-[0_1px_3px_rgba(0,0,0,0.1)] hover:shadow-[0_4px_10px_rgba(0,0,0,0.15)] text-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
+                <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24">
                   <path
                     fill="#4285F4"
                     d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -2368,8 +2432,8 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                 <span>Entrar com o Google</span>
               </button>
 
-              <div className="text-center pt-4 border-t border-white/5 mt-6">
-                <p className="text-xs text-stone-400">
+              <div className="text-center pt-3 border-t border-white/5 mt-4">
+                <p className="text-[11px] text-stone-400">
                   Novo por aqui?{" "}
                   <button
                     id="goto-register-btn"
@@ -2379,7 +2443,7 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                       setAuthError("");
                       setAuthSuccessMsg("");
                     }}
-                    className="text-emerald-400 hover:text-emerald-300 font-bold focus:outline-none ml-1 transition-colors"
+                    className="text-emerald-400 hover:text-emerald-300 font-bold focus:outline-none ml-0.5 transition-colors"
                   >
                     Criar uma Conta
                   </button>
@@ -2389,18 +2453,18 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
           )}
 
           {authMode === "forgot" && (
-            <form id="forgot-form" onSubmit={handleForgotPassword} className="space-y-4">
+            <form id="forgot-form" onSubmit={handleForgotPassword} className="space-y-3">
               <div className="mb-2">
-                <p className="text-xs text-stone-400 font-mono leading-relaxed bg-[#0d0d0e]/60 p-3 border border-white/5 rounded-lg uppercase">
+                <p className="text-[10px] text-stone-400 font-mono leading-relaxed bg-[#0d0d0e]/60 p-2.5 border border-white/5 rounded-lg uppercase">
                   INSIRA O E-MAIL REGISTRADO. VOCÊ RECEBERÁ UM LINK SEGURO PARA REDEFINIR SUA SENHA CRIPTOGRÁFICA.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-mono font-semibold text-stone-400 uppercase mb-1.5">Endereço de E-mail</label>
+                <label className="block text-[10px] font-mono font-semibold text-stone-400 uppercase mb-1">Endereço de E-mail</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-500">
-                    <Mail className="h-4 w-4" />
+                  <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-stone-500">
+                    <Mail className="h-3.5 w-3.5" />
                   </div>
                   <input
                     id="forgot-email-input"
@@ -2408,7 +2472,7 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
                     placeholder="exemplo@dominio.com"
-                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-2.5 pl-10 pr-3 outline-none text-sm transition-all font-sans placeholder:text-stone-600"
+                    className="w-full bg-stone-900/40 border border-white/10 text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-lg py-1.5 pl-9 pr-3 outline-none text-xs transition-all font-sans placeholder:text-stone-600"
                     disabled={authPending}
                     required
                   />
@@ -2419,19 +2483,19 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                 id="forgot-submit-btn"
                 type="submit"
                 disabled={authPending}
-                className="w-full bg-gradient-to-r from-emerald-500 to-cyan-600 hover:from-emerald-400 hover:to-cyan-500 text-white font-mono font-bold py-2.5 rounded-lg transition-all shadow-[0_0_15px_rgba(16,185,129,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.4)] text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-gradient-to-r from-emerald-500 to-cyan-600 hover:from-emerald-400 hover:to-cyan-500 text-white font-mono font-bold py-2 rounded-lg transition-all shadow-[0_0_12px_rgba(16,185,129,0.15)] hover:shadow-[0_0_20px_rgba(16,185,129,0.35)] text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {authPending ? (
-                  <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <div className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <>
-                    <KeyRound className="h-4 w-4" />
+                    <KeyRound className="h-3.5 w-3.5" />
                     RECUPERAR ACESSO
                   </>
                 )}
               </button>
 
-              <div className="text-center pt-4 border-t border-white/5 mt-6">
+              <div className="text-center pt-3 border-t border-white/5 mt-4">
                 <button
                   id="goto-login-btn-from-forgot"
                   type="button"
@@ -2440,7 +2504,7 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
                     setAuthError("");
                     setAuthSuccessMsg("");
                   }}
-                  className="text-xs text-stone-400 hover:text-white font-mono flex items-center justify-center gap-1.5 mx-auto focus:outline-none transition-colors"
+                  className="text-[11px] text-stone-400 hover:text-white font-mono flex items-center justify-center gap-1.5 mx-auto focus:outline-none transition-colors"
                 >
                   Voltar para o Login
                 </button>
@@ -2549,23 +2613,6 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
             ) : (
               /* Steps 1 to 4: The Wizard Questionnaire */
               <div className="space-y-6">
-                {/* Steps tracker progress dots */}
-                <div className="flex items-center justify-between border-b border-[#222226] pb-4 mb-2">
-                   <div className="flex items-center gap-1.5">
-                    {[1, 2, 3].map((s) => (
-                      <div 
-                        key={s} 
-                        className={`h-1.5 rounded-full transition-all duration-300 ${
-                          s === onboardingStep 
-                            ? "w-6 bg-emerald-500" 
-                            : s < onboardingStep 
-                              ? "w-2 bg-[#10b981]/50" 
-                              : "w-2 bg-[#222226]"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
 
                 {onboardingStep === 1 && (
                   /* Step 1: Account Type selection */
@@ -2729,22 +2776,18 @@ Fui configurado com suas diretrizes de sandbox para te apoiar em estudos de cibe
 
                     <div className="pt-4 flex justify-between items-center">
                       <button 
-                        onClick={() => setOnboardingStep(1)}
+                        onClick={handleSignOut}
                         className="text-xs font-bold text-stone-400 hover:text-white transition-all uppercase"
                       >
-                        Voltar
+                        Sair
                       </button>
                       <button 
-                        onClick={() => setOnboardingStep(3)}
-                        disabled={
-                          onboardType === "empresa" 
-                            ? (!onboardName.trim() || !onboardCompanyCnpj.trim() || !onboardCompanyPhone.trim())
-                            : (!onboardName.trim() || !onboardAge.trim() || !onboardUserPhone.trim() || !onboardUserBirthdate.trim())
-                        }
-                        className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 disabled:pointer-events-none text-white font-extrabold text-sm px-6 py-3 rounded-xl transition-all duration-200"
+                        onClick={handleCreatePlatform}
+                        disabled={!onboardName.trim() || !onboardAge.trim() || !onboardUserPhone.trim() || !onboardUserBirthdate.trim()}
+                        className="flex items-center gap-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black text-xs uppercase tracking-wider px-6 py-3.5 rounded-xl transition-all duration-300 shadow-[0_0_20px_rgba(16,185,129,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.35)] disabled:opacity-30 disabled:pointer-events-none animate-pulse-slow"
                       >
-                        Prosseguir
-                        <ArrowRight className="h-4 w-4" />
+                        <Sparkles className="h-4 w-4 text-yellow-300 shrink-0" />
+                        Criar Plataforma
                       </button>
                     </div>
                   </div>

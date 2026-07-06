@@ -33,7 +33,7 @@ import firebaseConfig from "../firebase-applet-config.json";
 // Initialize Firebase
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 const auth = getAuth(app);
-const db = getFirestore(app);
+const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
 // Enable Firestore multi-tab IndexedDB persistence for robust offline support
 enableMultiTabIndexedDbPersistence(db).catch((err) => {
