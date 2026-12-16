@@ -18,3 +18,18 @@ View your app in AI Studio: https://ai.studio/apps/6d4c1fde-2afa-4dee-8298-94d05
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+
+## Sobre o projeto
+
+Hackerfy é uma plataforma feita para desenvolvedores, construída com React, Vite e TypeScript.
+
+## Status
+Projeto em desenvolvimento.
+
+## Autor
+Rick — Recife, PE
+
+Instagram: https://www.instagram.com/rickzinxx.dev
+
+
+
